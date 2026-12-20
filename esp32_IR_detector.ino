@@ -17,6 +17,10 @@
   - Detection LED: latches briefly (hold time) after a confirmed detection event.
   - Active buzzer: beeps rapidly ONLY while valid in-band pulses are currently present (no holdover; stops quickly when strobes stop).
 
+  Logging (separate observer; does not change detection, the LED, or the buzzer):
+  - Wi-Fi AP "IR-Detector", password "irdetector", page http://192.168.4.1
+  - Start/Stop on the phone records on-time, off-time, frequency, and a scope trace.
+
   Pin naming:
   - Uses XIAO “Dx/Ax” pin names (D0..D10) so code matches the board silkscreen/header labels.
 */
@@ -67,6 +71,22 @@ static const uint16_t BUZZ_OFF_MS = 70;
 // "Active" window: if we saw an in-band interval within this window,
 // consider strobes actively present. Use > MAX_PERIOD_MS with margin.
 static const uint32_t ACTIVE_WINDOW_MS = 260;
+
+/* =========================================================
+   STROBE LOGGER (does not affect detection)
+   Phone joins Wi-Fi "IR-Detector" and opens http://192.168.4.1
+   Password must stay at least 8 characters (WPA2).
+   ========================================================= */
+static const char* LOG_AP_SSID = "IR-Detector";
+static const char* LOG_AP_PASS = "irdetector";
+
+// Logging edge only. Kept below THR_IDLE so a weaker strobe still records.
+// Detector thresholds, LED hold, and buzzer timing are not changed.
+static const int LOG_THR  = 180;
+static const int LOG_HYST = 90;
+
+// A capture ends itself after this long so a forgotten session stays bounded.
+static const uint32_t LOG_MAX_MS = 60000;
 
 bool     buzzerOn      = false;
 uint32_t buzzerNextMs  = 0;
@@ -177,6 +197,8 @@ void processChannel(uint8_t ch, int v, uint32_t nowMs) {
   }
 }
 
+#include "ir_logger.h"
+
 /* =========================================================
    SETUP
    ========================================================= */
@@ -205,6 +227,8 @@ void setup() {
   }
 
   Serial.println("XIAO ESP32S3 IR Detector started");
+  loggerAlloc();
+  loggerStartTask();
 }
 
 /* =========================================================
@@ -217,6 +241,7 @@ void loop() {
   digitalWrite(PIN_LED_SYS, enabled ? HIGH : LOW);
 
   if (!enabled) {
+    if (logPhase == LOG_ARMED || logPhase == LOG_ACTIVE) loggerForceStop(nowMs);
     digitalWrite(PIN_LED_DET, LOW);
     digitalWrite(PIN_BUZZER, LOW);
     buzzerOn = false;
@@ -227,9 +252,20 @@ void loop() {
   if (nowUs - lastSampleUs < SAMPLE_PERIOD_US) return;
   lastSampleUs = nowUs;
 
+  if (logPhase == LOG_ARMED) {
+    if (stopAsked) loggerForceStop(nowMs);
+    else loggerBegin(nowMs);
+  }
+
   for (uint8_t ch = 0; ch < N_CH; ch++) {
     int v = analogRead(PIN_SENSOR[ch]);
     processChannel(ch, v, nowMs);
+    if (logPhase == LOG_ACTIVE) loggerObserve(ch, v, nowMs);
+  }
+
+  if (logPhase == LOG_ACTIVE &&
+      (stopAsked || (uint32_t)(nowMs - stageStartMs) >= LOG_MAX_MS)) {
+    loggerForceStop(nowMs);
   }
 
   bool anyDetect = false;

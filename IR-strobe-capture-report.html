@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>IR Strobe Capture Report</title>
+<style>
+  :root {
+    --bg: #f7f6f2;
+    --panel: #ffffff;
+    --ink: #1a1a1a;
+    --muted: #5c5c5c;
+    --line: #d9d6cf;
+    --accent: #b42318;
+    --ok: #1f6b3a;
+    --warn: #9a6700;
+    --info: #175cd3;
+    --chip: #eeebe4;
+    --chip-on: #1a1a1a;
+    --chip-on-ink: #fff;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font: 15px/1.45 "Segoe UI", system-ui, sans-serif;
+    color: var(--ink);
+    background: var(--bg);
+  }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 28px 18px 64px; }
+  h1 { font-size: 28px; margin: 0 0 6px; letter-spacing: -0.02em; }
+  h2 { font-size: 18px; margin: 28px 0 10px; }
+  h3 { font-size: 15px; margin: 18px 0 8px; }
+  p { margin: 0 0 10px; }
+  .muted { color: var(--muted); }
+  .small { font-size: 12px; line-height: 1.4; }
+  .callout {
+    background: #fff7ed;
+    border: 1px solid #f0d2a8;
+    border-left: 4px solid var(--warn);
+    padding: 12px 14px;
+    margin: 16px 0;
+  }
+  .callout strong { display: block; margin-bottom: 4px; }
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+    margin: 14px 0 8px;
+  }
+  .stat {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    padding: 12px;
+  }
+  .stat .v { font-size: 22px; font-weight: 650; letter-spacing: -0.02em; }
+  .stat .l { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .stat.ok .v { color: var(--ok); }
+  .stat.warn .v { color: var(--warn); }
+  .pills { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 12px; }
+  .pill {
+    border: 1px solid var(--line);
+    background: var(--chip);
+    color: var(--ink);
+    padding: 6px 10px;
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+  }
+  .pill.on { background: var(--chip-on); color: var(--chip-on-ink); border-color: var(--chip-on); }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    padding: 14px;
+    margin-bottom: 12px;
+  }
+  .card-head {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    align-items: baseline;
+    margin-bottom: 8px;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .card-head .title { color: var(--ink); font-weight: 650; font-size: 15px; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+    background: var(--panel);
+  }
+  th, td {
+    border: 1px solid var(--line);
+    padding: 7px 8px;
+    text-align: left;
+    vertical-align: top;
+  }
+  th { background: #f0eee8; font-weight: 600; }
+  td.num, th.num { text-align: right; white-space: nowrap; }
+  tr.locked td:first-child { box-shadow: inset 3px 0 0 var(--ok); }
+  tr.short td:first-child { box-shadow: inset 3px 0 0 var(--info); }
+  tr.long td:first-child { box-shadow: inset 3px 0 0 var(--warn); }
+  tr.pwm td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
+  .chart {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    padding: 10px 8px 6px;
+    margin: 8px 0 14px;
+    overflow-x: auto;
+  }
+  .chart svg { display: block; width: 100%; height: auto; }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--muted); margin: 4px 0 8px; align-items: center; }
+  .legend i { display: inline-block; width: 12px; height: 12px; vertical-align: middle; margin-right: 6px; }
+  .glossary {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    padding: 12px 14px;
+    margin: 14px 0;
+  }
+  .glossary dt { font-weight: 650; margin-top: 8px; }
+  .glossary dt:first-child { margin-top: 0; }
+  .glossary dd { margin: 2px 0 0; color: var(--muted); }
+  footer { margin-top: 28px; padding-top: 12px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }
+  @media (max-width: 720px) {
+    .stats { grid-template-columns: 1fr 1fr; }
+    h1 { font-size: 24px; }
+  }
+  @media print {
+    body { background: #fff; }
+    .pill { border-color: #999; }
+    .callout, .card, .chart, .stat, table { break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>IR Strobe Capture Report</h1>
+  <p class="muted">Seven road captures plus one bench reference from a passive IR pulse logger (1 kHz, three sensors). Road cameras did not randomize frequency and did not leave 10 Hz.</p>
+
+  <div class="callout">
+    <strong>Frame rate is still locked at 10.0 Hz — exposure width alternates by 7 ms</strong>
+    Bench Test is a lab 10 Hz IR strobe (locked 100 ms / 20 ms on). The seven road cameras end every flash on a locked 100.0 ms (10.0 Hz) clock while alternating pulse width by 7 ms on every other frame (dual-exposure / HDR). Starting 7 ms earlier on the wider frame shifts rise-to-rise to 93 / 107 ms, which splits the logger’s single-bin headline into 9.3 Hz or 10.8 Hz. Liquor Store adds ~300 Hz PWM modulation inside each 10 Hz flash.
+  </div>
+
+  <div class="stats">
+    <div class="stat"><div class="v">7 + 1</div><div class="l">Road captures + bench test</div></div>
+    <div class="stat ok"><div class="v">100 ms</div><div class="l">Locked turn-off (all 8)</div></div>
+    <div class="stat"><div class="v">7</div><div class="l">Dual-width road cameras</div></div>
+    <div class="stat warn"><div class="v">1</div><div class="l">300 Hz PWM (Liquor Store)</div></div>
+  </div>
+
+  <h2>Across the set</h2>
+  <p>Both 93 ms and 107 ms sit inside the detector’s 67–200 ms period gate, so dual-width timing alone does not miss the frequency window. What varies is duty cycle, PWM modulation, and amplitude. Four cameras (Equipment Rental Yard, Highway Offramp, County Offices, County Park) alternate 16 / 23 ms. Fire Station Pass 1 and Pass 2 are the same unit and both use a longer 43 / 50 ms pair. Liquor Store pulses at ~300 Hz inside alternating 14 / 21 ms flashes. Amplitude is the bigger detection hurdle: the bench strobe rails at 4080, while Equipment Rental Yard (408–448) and Highway Offramp (only 3–6 pulses ≥ 360) sit on the detector’s 360 idle threshold after its 1/8 EMA.</p>
+
+  <div class="card">
+    <div class="card-head"><div class="title">How period is measured</div></div>
+    <p><strong>Frame clock (fall-to-fall)</strong> — time from the end of one flash to the end of the next. Every capture here is locked at <strong>100 ms → 10.0 Hz</strong>. That is the real camera frame rate.</p>
+    <p><strong>Rise-to-rise</strong> — time from the start of one flash to the start of the next. On dual-width cameras this alternates <strong>93 / 107 ms</strong> only because the longer exposure starts 7 ms earlier; the flashes still end on the same 100 ms clock. The logger’s 9.3 Hz / 10.8 Hz headlines are those two rise-to-rise steps, not two different cameras.</p>
+    <p class="muted small" style="margin:0">Period = on-time + off-time for that frame. In the chart below, the full bar from the top of “on” to the bottom of “off” is one frame’s period.</p>
+  </div>
+
+  <h3>On-time / off-time by site</h3>
+  <p class="muted small">Each site is a separate camera (or the bench strobe) — not a time series. Dual-width sites show two bars: short frame and long frame. Numbers are milliseconds. Liquor Store uses merged flashes. Source: primary sensor on each capture.</p>
+  <div class="legend">
+    <span><i style="background:#175cd3"></i>On-time (above zero)</span>
+    <span><i style="background:#9a9a9a"></i>Off-time (below zero)</span>
+    <span><i style="background:#9a6700"></i>Long-frame pair (when dual-width)</span>
+    <span>Dashed line = 20 ms on (bench reference)</span>
+  </div>
+  <div class="chart" id="dutyChart"></div>
+
+  <h2>Peak value and ADC</h2>
+  <dl class="glossary">
+    <dt>ADC (analog-to-digital converter)</dt>
+    <dd>The ESP32’s input that turns the photodiode/op-amp voltage into a number. This board uses a 12-bit ADC, so readings run from 0 to 4095. Higher number = higher voltage at that sensor pin.</dd>
+    <dt>Baseline</dt>
+    <dd>A slow estimate of the “dark” level when no strobe is present. Ambient light and sensor offset sit here. The logger tracks its own slow baseline separately from the detector.</dd>
+    <dt>Peak (in this report)</dt>
+    <dd>How far the flash rose above that baseline, in ADC counts — i.e. the strobe’s brightness/amplitude as seen by that sensor, not an absolute optical wattage. A peak of 4080 means the flash nearly hit the top of the ADC range. A peak of ~400 means a much weaker flash at the sensor. The detector’s idle gate is 360 counts above baseline; the logger records from 180 so weak flashes still leave a trace.</dd>
+  </dl>
+
+  <h2>Each pass</h2>
+  <p class="muted small">Rise-to-rise lists the short/long start-to-start steps. Fall-to-fall is the real 10 Hz frame clock. On-time / off-time are per frame. Pulses are from the sensor with the most edges. Peak is ADC counts above baseline (see above); detector idle threshold is 360.</p>
+  <div style="overflow-x:auto">
+    <table id="summaryTable">
+      <thead>
+        <tr>
+          <th>Site</th>
+          <th class="num">Length</th>
+          <th>Pattern</th>
+          <th>Logged headline</th>
+          <th class="num">Rise-to-rise</th>
+          <th class="num">Fall-to-fall</th>
+          <th class="num">On-time</th>
+          <th class="num">Off-time</th>
+          <th class="num">Peak</th>
+          <th class="num">Pulses</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </div>
+
+  <h2>One pass</h2>
+  <div class="pills" id="sitePills"></div>
+  <div class="card" id="detailCard"></div>
+  <div class="pills" id="chPills"></div>
+  <div class="pills">
+    <button class="pill on" id="mergeBtn" type="button">Merge edges under 15 ms</button>
+  </div>
+  <div id="sensorTableWrap"></div>
+  <div id="detailCharts"></div>
+
+  <footer>
+    On-time is a threshold crossing at 1 ms resolution, not an optical lab width. Fire Station’s long duty is that unit’s exposure setting — County Park (different camera, short duty) is stronger, so the width is not a bright-pulse artifact.
+    Dual width is dual-exposure / HDR: short flash and long flash on a fixed 10 Hz shutter-close clock. Bench Test is a fixed 10 Hz IR strobe in the lab, included as a locked-period reference. Self-contained report; no network required.
+  </footer>
+</div>
+<script>
+const CAPTURES = [{"id":1,"label":"Bench Test \u2014 10 Hz Strobe","durationMs":27738,"headline":"10.0 Hz, 20 ms on, 80 ms off","channels":[{"name":"Rear 1","pulses":27,"hz":10,"on":20,"off":80,"period":100,"peak":4080,"irregular":false,"outside":false,"line":"10.0 Hz, 20 ms on, 80 ms off","note":"","intervals":[100,100,100,100,100,100,100,100,100,100,101,100,100,100,100,100,99,100,100,101,100,100,100,100,100,100],"ons":[20,20,21,21,21,21,21,21,20,20,20,20,20,20,20,20,20,21,21,21,21,21,20,20,20,20,20]},{"name":"Rear 2","pulses":27,"hz":10,"on":20,"off":80,"period":100,"peak":4079,"irregular":false,"outside":false,"line":"10.0 Hz, 20 ms on, 80 ms off","note":"","intervals":[100,100,100,100,100,100,100,100,100,100,101,100,100,100,100,99,100,100,100,101,100,100,100,100,100,100],"ons":[20,20,21,21,21,21,21,21,20,20,20,20,20,20,20,20,21,21,21,21,21,21,20,20,20,20,20]},{"name":"Roof","pulses":0,"hz":null,"on":null,"off":null,"period":null,"peak":0,"irregular":false,"outside":false,"line":"no pulses","note":"nothing crossed the logging threshold","intervals":[],"ons":[]}],"site":"Bench Test \u2014 10 Hz Strobe","short":"Bench Test","kind":"locked","kindLabel":"Bench reference (locked 10 Hz)","blurb":"Lab reference, not a drive-by: a fixed 10 Hz IR strobe on the bench. Locked 100 ms period (99\u2013101), 20\u201321 ms on, ~80 ms off \u2014 the only capture that does not alternate width. Both rear sensors rail the 12-bit ADC (4080). The roof sensor saw nothing."},{"id":6,"label":"Equipment Rental Yard","durationMs":8115,"headline":"10.8 Hz, 19 ms on, 74 ms off","channels":[{"name":"Rear 1","pulses":14,"hz":10.8,"on":19,"off":74,"period":93,"peak":408,"irregular":true,"outside":false,"line":"10.8 Hz, 19 ms on, 74 ms off","note":"irregular pattern; read the trace","intervals":[100,93,107,93,106,94,106,94,107,93,107,93,107],"ons":[16,16,23,16,22,17,22,16,23,16,23,16,22,15]},{"name":"Rear 2","pulses":19,"hz":10.8,"on":19,"off":74,"period":93,"peak":448,"irregular":false,"outside":false,"line":"10.8 Hz, 19 ms on, 74 ms off","note":"","intervals":[100,93,107,93,106,93,107,94,107,93,107,93,106,94,106,94,108,93],"ons":[16,16,23,16,22,17,23,16,23,16,23,16,22,16,22,16,23,15,21]},{"name":"Roof","pulses":14,"hz":10.8,"on":19,"off":74,"period":93,"peak":430,"irregular":true,"outside":false,"line":"10.8 Hz, 19 ms on, 74 ms off","note":"irregular pattern; read the trace","intervals":[100,93,107,93,106,93,107,94,107,93,107,93,106],"ons":[16,16,23,16,22,16,23,16,23,16,23,16,22,16]}],"site":"Equipment Rental Yard","short":"Rental Yard","kind":"short","kindLabel":"Dual-width, short duty","blurb":"Every flash ends on a locked 100 ms clock (fall-to-fall 99\u2013101 ms), while pulse width alternates by 7 ms (~16 ms then ~23 ms). Starting 7 ms earlier on the wider frame shifts rise-to-rise to 93 / 107 ms (still 10.0 Hz average). Peak is only 408\u2013448 \u2014 right on the edge of the detector\u2019s 360 idle threshold after its 1/8 EMA."},{"id":9,"label":"Liquor Store","durationMs":5398,"headline":"333.3 Hz, 1 ms on, 2 ms off","channels":[{"name":"Rear 1","pulses":63,"hz":333.3,"on":1,"off":2,"period":3,"peak":496,"irregular":false,"outside":true,"line":"333.3 Hz, 1 ms on, 2 ms off","note":"median period 3 ms is outside the 67-200 ms detector band","intervals":[4,3,3,95,3,3,3,4,81,4,3,3,3,4,3,85,3,3,3,3,3,79,3,3,4,7,2,88,4,3,3,3,80,3,3,4,3,3,3,89,3,3,4,3,78,4,3,3,3,4,94,7,3,85,3,10,94,3,85,3,10,3],"ons":[2,1,1,1,1,1,1,2,1,2,1,1,2,2,1,1,1,1,1,1,2,1,2,2,2,1,1,2,2,2,1,2,1,1,1,2,1,1,2,2,1,1,2,1,1,2,1,1,1,2,1,1,2,2,1,1,1,1,1,1,1,1,1]},{"name":"Rear 2","pulses":78,"hz":333.3,"on":1,"off":2,"period":3,"peak":516,"irregular":false,"outside":true,"line":"333.3 Hz, 1 ms on, 2 ms off","note":"median period 3 ms is outside the 67-200 ms detector band","intervals":[4,3,3,3,3,88,4,3,3,3,79,3,4,3,3,3,3,88,4,2,4,3,82,3,3,7,3,88,3,3,4,3,82,4,3,3,3,7,86,2,4,3,85,3,3,4,3,3,4,88,3,3,2,83,3,4,3,3,3,4,87,3,4,3,3,82,3,3,7,3,3,85,10,89,10,3,104],"ons":[2,1,1,2,1,2,2,1,1,2,2,1,2,1,1,1,2,2,2,1,2,1,3,2,2,6,1,2,2,2,2,1,1,2,1,2,2,5,2,1,2,1,5,1,2,2,1,1,2,1,1,1,1,2,1,2,1,1,1,2,1,1,2,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]},{"name":"Roof","pulses":71,"hz":333.3,"on":1,"off":2,"period":3,"peak":538,"irregular":false,"outside":true,"line":"333.3 Hz, 1 ms on, 2 ms off","note":"median period 3 ms is outside the 67-200 ms detector band","intervals":[3,3,7,82,6,3,7,3,88,3,3,4,3,78,4,3,3,3,4,3,91,3,3,4,79,3,3,3,3,2,5,88,3,4,2,4,82,4,3,3,3,4,3,88,4,3,83,2,3,3,4,3,3,2,87,3,3,3,3,82,3,7,3,3,91,10,3,80,5,3],"ons":[1,1,1,1,1,2,2,2,1,2,2,2,1,1,2,1,2,2,2,1,2,2,2,2,1,1,1,1,2,1,4,1,1,2,1,2,1,2,1,2,2,2,1,1,2,1,2,1,1,1,2,1,1,1,3,2,1,2,1,2,1,1,1,1,1,1,1,1,3,1,1]}],"site":"Liquor Store","short":"Liquor Store","kind":"pwm","kindLabel":"Dual-width, ~300 Hz PWM","blurb":"The logged 333 Hz line is not weak-signal noise \u2014 peaks (496\u2013538) are stronger than Equipment Rental Yard (408\u2013448). The IR emitter is PWM-modulated at ~300 Hz (1\u20132 ms bursts every 3\u20134 ms) inside each 10 Hz flash. Merging edges under 15 ms reveals the same locked 100 ms turn-off and alternating ~14 / 21 ms widths as the other short-duty cameras."},{"id":12,"label":"Highway Offramp","durationMs":13539,"headline":"10.8 Hz, 19 ms on, 74 ms off","channels":[{"name":"Rear 1","pulses":9,"hz":9.3,"on":22,"off":85,"period":107,"peak":784,"irregular":false,"outside":false,"line":"9.3 Hz, 22 ms on, 85 ms off","note":"","intervals":[101,107,93,107,93,107,93,106],"ons":[23,23,16,23,16,22,15,22,16]},{"name":"Rear 2","pulses":12,"hz":10.8,"on":19,"off":74,"period":93,"peak":942,"irregular":true,"outside":false,"line":"10.8 Hz, 19 ms on, 74 ms off","note":"irregular pattern; read the trace","intervals":[101,107,93,107,93,106,94,106,93,108,93],"ons":[23,23,16,23,16,22,16,22,16,23,16,23]},{"name":"Roof","pulses":8,"hz":10.8,"on":19,"off":74,"period":93,"peak":587,"irregular":true,"outside":false,"line":"10.8 Hz, 19 ms on, 74 ms off","note":"irregular pattern; read the trace","intervals":[101,107,93,107,93,106,93],"ons":[23,23,16,23,16,22,16,23]}],"site":"Highway Offramp","short":"Offramp","kind":"short","kindLabel":"Dual-width, short duty","blurb":"Short burst of the same 100 ms fall-locked, dual-width pattern (16 / 23 ms on; 93 / 107 ms rise-to-rise). Rear 1 logged 9.3 Hz and Rear 2 logged 10.8 Hz \u2014 opposite steps of the same pattern. Only 3\u20136 pulses reached the detector\u2019s 360 idle threshold."},{"id":13,"label":"County Offices","durationMs":5532,"headline":"9.3 Hz, 20 ms on, 87 ms off","channels":[{"name":"Rear 1","pulses":14,"hz":10.8,"on":19,"off":74,"period":93,"peak":647,"irregular":true,"outside":false,"line":"10.8 Hz, 19 ms on, 74 ms off","note":"irregular pattern; read the trace","intervals":[102,106,93,107,93,108,93,106,94,106,93,107,93],"ons":[25,22,16,23,16,23,16,23,16,22,16,23,16,23]},{"name":"Rear 2","pulses":19,"hz":9.3,"on":20,"off":87,"period":107,"peak":692,"irregular":false,"outside":false,"line":"9.3 Hz, 20 ms on, 87 ms off","note":"","intervals":[102,106,93,107,93,108,93,106,93,107,93,107,93,107,94,107,95,105],"ons":[25,22,16,23,16,23,16,22,16,23,16,23,16,23,16,22,15,20,15]},{"name":"Roof","pulses":14,"hz":10.8,"on":19,"off":74,"period":93,"peak":673,"irregular":true,"outside":false,"line":"10.8 Hz, 19 ms on, 74 ms off","note":"irregular pattern; read the trace","intervals":[101,107,93,107,93,108,93,106,93,107,93,107,93],"ons":[25,23,16,23,16,23,16,22,16,23,16,23,16,23]}],"site":"County Offices","short":"County Offices","kind":"short","kindLabel":"Dual-width, short duty","blurb":"Same 100 ms fall-locked, short-duty alternation (16 / 23 ms on; 93 / 107 ms rise-to-rise) as Equipment Rental Yard and Highway Offramp. Rear 2 logged the long step (9.3 Hz); Rear 1 and Roof logged the short step (10.8 Hz)."},{"id":15,"label":"Fire Station \u2014 Pass 1","durationMs":9518,"headline":"9.3 Hz, 46 ms on, 61 ms off","channels":[{"name":"Rear 1","pulses":31,"hz":9.3,"on":46,"off":61,"period":107,"peak":1480,"irregular":false,"outside":false,"line":"9.3 Hz, 46 ms on, 61 ms off","note":"","intervals":[106,93,106,93,107,93,106,94,107,93,107,93,106,93,107,93,107,93,107,93,106,94,106,93,107,94,106,93,107,95],"ons":[49,43,49,43,50,43,50,44,50,43,50,42,49,43,50,43,50,43,50,43,50,43,49,43,50,43,49,43,50,42,47]},{"name":"Rear 2","pulses":36,"hz":9.3,"on":46,"off":61,"period":107,"peak":1482,"irregular":false,"outside":false,"line":"9.3 Hz, 46 ms on, 61 ms off","note":"","intervals":[106,93,106,93,107,93,106,94,107,93,107,93,106,93,107,93,107,93,107,93,106,93,107,93,106,95,106,93,107,93,106,93,107,93,110],"ons":[49,43,49,43,50,43,50,44,50,43,50,42,49,43,50,42,50,43,50,43,49,43,50,43,50,44,49,43,50,42,49,43,50,42,50,40]},{"name":"Roof","pulses":31,"hz":9.3,"on":46,"off":61,"period":107,"peak":1661,"irregular":false,"outside":false,"line":"9.3 Hz, 46 ms on, 61 ms off","note":"","intervals":[75,107,93,106,93,107,93,106,94,107,93,107,93,106,93,107,93,107,93,107,93,106,93,107,93,106,95,106,93,110],"ons":[25,50,43,49,43,50,43,49,44,50,43,50,42,49,43,50,42,50,43,50,43,49,43,50,43,50,44,49,43,50,39]}],"site":"Fire Station \u2014 Pass 1","short":"Fire Stn 1","kind":"long","kindLabel":"Dual-width, long duty","blurb":"Same camera as Fire Station \u2014 Pass 2. Locked 100 ms turn-off and 7 ms width alternation, but with a wider duty than the other dual-width units: ~43 / ~50 ms on (off ~50\u201357 ms). Peak ~1500. The long duty is this camera\u2019s exposure recipe, not a threshold artifact."},{"id":17,"label":"County Park","durationMs":9682,"headline":"9.3 Hz, 19 ms on, 88 ms off","channels":[{"name":"Rear 1","pulses":46,"hz":9.3,"on":19,"off":88,"period":107,"peak":2611,"irregular":true,"outside":false,"line":"9.3 Hz, 19 ms on, 88 ms off","note":"irregular pattern; read the trace","intervals":[106,94,107,33,60,107,92,107,94,106,93,108,93,107,93,106,93,107,93,108,93,107,93,106,93,107,93,107,94,106,94,106,93,107,93,107,93,108,93,106,93,107,94,106,93],"ons":[22,16,23,16,7,23,17,23,16,22,16,24,16,23,15,22,16,23,16,23,16,22,15,22,16,23,16,23,16,22,17,22,16,23,16,23,15,23,15,22,16,23,16,22,16,22]},{"name":"Rear 2","pulses":49,"hz":9.3,"on":19,"off":88,"period":107,"peak":2545,"irregular":false,"outside":false,"line":"9.3 Hz, 19 ms on, 88 ms off","note":"","intervals":[106,94,107,37,56,107,92,107,93,107,93,108,93,107,93,106,93,107,93,108,93,106,94,106,93,107,93,107,94,106,93,107,93,107,93,107,93,108,92,107,93,107,93,107,93,106,95,106],"ons":[22,16,23,16,7,23,16,23,16,23,16,24,16,23,15,23,16,23,16,23,16,22,16,22,16,23,16,23,16,22,16,23,16,23,16,23,15,23,15,23,16,23,16,23,16,22,16,22,16]},{"name":"Roof","pulses":43,"hz":10.8,"on":19,"off":74,"period":93,"peak":3156,"irregular":true,"outside":false,"line":"10.8 Hz, 19 ms on, 74 ms off","note":"irregular pattern; read the trace","intervals":[90,106,94,107,93,70,37,92,107,93,107,93,108,93,107,93,106,93,107,93,108,93,106,94,106,93,107,93,107,94,106,93,107,93,107,93,107,93,107,93,107,299],"ons":[12,22,16,23,16,22,3,16,23,16,23,16,24,16,22,15,22,16,23,16,23,16,22,16,22,16,23,16,23,16,22,16,23,16,23,16,23,15,23,16,23,16,16]}],"site":"County Park","short":"County Park","kind":"short","kindLabel":"Dual-width, short duty","blurb":"Different camera from Fire Station (nearby). Short-duty dual-width like Equipment Rental Yard and Highway Offramp: 16 / 23 ms on, locked 100 ms turn-off. Strongest road capture in the set (2545\u20133156; only the bench strobe is stronger at 4080)."},{"id":18,"label":"Fire Station \u2014 Pass 2","durationMs":10911,"headline":"10.8 Hz, 46 ms on, 47 ms off","channels":[{"name":"Rear 1","pulses":44,"hz":10.8,"on":44,"off":49,"period":93,"peak":1569,"irregular":false,"outside":false,"line":"10.8 Hz, 44 ms on, 49 ms off","note":"","intervals":[96,93,107,94,106,93,107,93,106,94,106,93,107,94,106,93,107,93,106,93,107,94,107,92,107,93,107,93,106,93,108,93,106,93,107,93,107,93,106,94,108,96,103],"ons":[39,43,50,43,49,43,50,43,50,43,49,43,50,44,49,43,50,43,50,43,50,43,50,42,50,43,50,43,49,43,51,42,49,43,50,43,49,42,49,44,50,41,45,42]},{"name":"Rear 2","pulses":51,"hz":10.8,"on":46,"off":47,"period":93,"peak":1561,"irregular":false,"outside":false,"line":"10.8 Hz, 46 ms on, 47 ms off","note":"","intervals":[103,93,107,94,106,93,107,93,106,93,107,93,107,94,106,93,107,93,106,93,107,94,107,92,107,93,107,93,106,93,108,93,106,93,107,93,107,93,106,94,107,93,106,93,107,93,106,94,107,94],"ons":[46,43,50,43,49,43,50,43,50,43,50,43,50,44,49,43,50,43,50,43,50,43,50,42,50,43,50,42,49,43,51,42,49,43,50,43,49,42,49,44,50,42,49,43,50,42,49,43,50,42,48]},{"name":"Roof","pulses":42,"hz":9.3,"on":44,"off":63,"period":107,"peak":1762,"irregular":false,"outside":false,"line":"9.3 Hz, 44 ms on, 63 ms off","note":"","intervals":[87,106,93,107,94,106,93,107,93,106,93,107,93,107,94,106,93,107,93,106,93,107,94,106,93,107,93,107,92,107,93,108,93,106,93,107,93,107,93,106,107],"ons":[36,49,43,50,43,49,43,50,43,50,43,50,43,50,43,49,43,50,43,49,43,50,43,49,43,50,43,50,42,50,43,51,42,49,43,50,43,49,42,49,44,37]}],"site":"Fire Station \u2014 Pass 2","short":"Fire Stn 2","kind":"long","kindLabel":"Dual-width, long duty","blurb":"Second pass of the Fire Station camera \u2014 confirms the wide duty is stable on this unit: locked 100 ms turn-off, alternating 43 / 50 ms on, 93 / 107 ms rise-to-rise. County Park is a different camera nearby."}];
+const ORDER = [1, 6, 9, 12, 13, 17, 15, 18];
+CAPTURES.sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id));
+let capId = 6;
+let chIndex = 1;
+let merge = true;
+
+function median(xs) {
+  if (!xs.length) return null;
+  const s = [...xs].sort((a,b)=>a-b);
+  return s[Math.floor(s.length/2)];
+}
+function primary(c) {
+  return c.channels.reduce((b, ch) => ch.pulses > b.pulses ? ch : b);
+}
+function mergeClose(intervals, ons, gap=15) {
+  if (!ons.length) return {intervals:[], ons:[]};
+  const starts = [0];
+  for (const dt of intervals) starts.push(starts[starts.length-1] + dt);
+  const groups = [];
+  let t = starts[0], end = starts[0] + ons[0];
+  for (let i = 1; i < ons.length; i++) {
+    const s = starts[i], e = s + ons[i];
+    if (s - end <= gap) end = Math.max(end, e);
+    else { groups.push({t, end}); t = s; end = e; }
+  }
+  groups.push({t, end});
+  return {
+    ons: groups.map(g => g.end - g.t),
+    intervals: groups.slice(0,-1).map((g,i) => groups[i+1].t - g.t),
+  };
+}
+function viewOf(ch, doMerge) {
+  if (!doMerge) return {intervals: ch.intervals, ons: ch.ons};
+  return mergeClose(ch.intervals, ch.ons, 15);
+}
+function splitSteps(intervals, ons) {
+  const shortP=[], longP=[], shortOn=[], longOn=[], bandP=[], bandOn=[], f2f=[];
+  for (let i=0;i<intervals.length;i++) {
+    const dt = intervals[i];
+    if (dt >= 80 && dt <= 130) {
+      bandP.push(dt); bandOn.push(ons[i]);
+      if (i+1 < ons.length) f2f.push(dt + ons[i+1] - ons[i]);
+    }
+    if (dt >= 80 && dt <= 100) { shortP.push(dt); shortOn.push(ons[i]); }
+    else if (dt > 100 && dt <= 130) { longP.push(dt); longOn.push(ons[i]); }
+  }
+  const sp = median(shortP), lp = median(longP);
+  const locked = sp != null && lp != null && Math.abs(lp - sp) <= 2;
+  if (locked) {
+    const mp = median(bandP), mo = median(bandOn);
+    return {shortP: mp, longP: mp, shortOn: mo, longOn: mo, fallToFall: median(f2f)};
+  }
+  return {shortP: sp, longP: lp, shortOn: median(shortOn), longOn: median(longOn), fallToFall: median(f2f)};
+}
+function fmtPair(a,b,unit) {
+  if (a==null && b==null) return "—";
+  if (a==null) return b + " " + unit;
+  if (b==null || Math.abs(a-b) <= 2) return a + " " + unit;
+  return a + " / " + b + " " + unit;
+}
+function secs(ms) { return (ms/1000).toFixed(1) + " s"; }
+function esc(s) {
+  return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+}
+
+function lineChart(el, cats, series, opts) {
+  const W = 860, H = 220, padL = 44, padR = 16, padT = 16, padB = 42;
+  const yMin = opts.yMin ?? 0, yMax = opts.yMax ?? 100;
+  const plotW = W - padL - padR, plotH = H - padT - padB;
+  const xOf = i => padL + (cats.length <= 1 ? plotW/2 : (i/(cats.length-1))*plotW);
+  const yOf = v => padT + plotH - ((v - yMin)/(yMax - yMin))*plotH;
+  let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(opts.title||'chart')}">`;
+  const ticks = 4;
+  for (let t=0;t<=ticks;t++) {
+    const v = yMin + (yMax-yMin)*(t/ticks);
+    const y = yOf(v);
+    svg += `<line x1="${padL}" x2="${W-padR}" y1="${y}" y2="${y}" stroke="#e6e3db" stroke-width="1"/>`;
+    svg += `<text x="${padL-8}" y="${y+4}" fill="#5c5c5c" font-size="11" text-anchor="end">${Math.round(v)}</text>`;
+  }
+  if (opts.ref != null) {
+    const y = yOf(opts.ref);
+    svg += `<line x1="${padL}" x2="${W-padR}" y1="${y}" y2="${y}" stroke="#888" stroke-width="1" stroke-dasharray="4 3"/>`;
+    svg += `<text x="${W-padR}" y="${y-4}" fill="#666" font-size="11" text-anchor="end">${esc(opts.refLabel||String(opts.ref))}</text>`;
+  }
+  for (const s of series) {
+    let d = "";
+    s.data.forEach((v,i) => { d += (i?" L ":"M ") + xOf(i).toFixed(1) + " " + yOf(v).toFixed(1); });
+    svg += `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="2"/>`;
+    s.data.forEach((v,i) => {
+      svg += `<circle cx="${xOf(i)}" cy="${yOf(v)}" r="3.2" fill="${s.color}"/>`;
+    });
+  }
+  cats.forEach((c,i) => {
+    svg += `<text x="${xOf(i)}" y="${H-14}" fill="#5c5c5c" font-size="11" text-anchor="middle">${esc(c)}</text>`;
+  });
+  svg += `<text x="${padL}" y="12" fill="#5c5c5c" font-size="11">${esc(opts.yLabel||"")}</text>`;
+  svg += `</svg>`;
+  el.innerHTML = svg;
+}
+
+function dutyBarChart(el, rows) {
+  // rows: [{label, frames:[{on, off, period, color}]}]
+  const W = 900, H = 320, padL = 48, padR = 16, padT = 28, padB = 56;
+  const yMax = 90, yMin = -105;
+  const plotW = W - padL - padR, plotH = H - padT - padB;
+  const y0 = padT + plotH * (yMax / (yMax - yMin));
+  const yOf = v => padT + plotH - ((v - yMin) / (yMax - yMin)) * plotH;
+  const n = rows.length;
+  const groupW = plotW / n;
+  let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="On-time and off-time by site">`;
+  for (const v of [60, 30, 0, -30, -60, -90]) {
+    if (v === -90 && false) continue;
+    const y = yOf(v);
+    svg += `<line x1="${padL}" x2="${W-padR}" y1="${y}" y2="${y}" stroke="${v===0?"#1a1a1a":"#e6e3db"}" stroke-width="${v===0?1.25:1}"/>`;
+    const label = v === 0 ? "0" : (v > 0 ? "+" + v : String(v));
+    svg += `<text x="${padL-8}" y="${y+4}" fill="#5c5c5c" font-size="11" text-anchor="end">${label}</text>`;
+  }
+  // 20 ms on reference
+  svg += `<line x1="${padL}" x2="${W-padR}" y1="${yOf(20)}" y2="${yOf(20)}" stroke="#888" stroke-width="1" stroke-dasharray="4 3"/>`;
+  svg += `<text x="${padL}" y="14" fill="#1a1a1a" font-size="12" font-weight="600">Every frame = 100 ms (10 Hz): on-time + off-time</text>`;
+  svg += `<text x="14" y="${padT+8}" fill="#5c5c5c" font-size="11">On (ms)</text>`;
+  svg += `<text x="14" y="${H-padB-8}" fill="#5c5c5c" font-size="11">Off (ms)</text>`;
+
+  rows.forEach((row, i) => {
+    const frames = row.frames;
+    const slot = padL + i * groupW;
+    const barW = Math.min(22, (groupW - 16) / Math.max(frames.length, 1) - 4);
+    const totalBarsW = frames.length * barW + (frames.length - 1) * 4;
+    let x = slot + (groupW - totalBarsW) / 2;
+    frames.forEach((f) => {
+      const onH = y0 - yOf(f.on);
+      const offH = yOf(-f.off) - y0;
+      svg += `<rect x="${x}" y="${yOf(f.on)}" width="${barW}" height="${Math.max(onH,0)}" fill="${f.color}"/>`;
+      svg += `<rect x="${x}" y="${y0}" width="${barW}" height="${Math.max(offH,0)}" fill="#9a9a9a"/>`;
+      svg += `<text x="${x + barW/2}" y="${yOf(f.on)-4}" fill="#1a1a1a" font-size="11" font-weight="600" text-anchor="middle">${f.on}</text>`;
+      svg += `<text x="${x + barW/2}" y="${yOf(-f.off)+13}" fill="#1a1a1a" font-size="11" font-weight="600" text-anchor="middle">${f.off}</text>`;
+      x += barW + 4;
+    });
+    const lines = String(row.label).split(" ");
+    if (lines.length === 1) {
+      svg += `<text x="${slot + groupW/2}" y="${H-18}" fill="#1a1a1a" font-size="11" text-anchor="middle">${esc(row.label)}</text>`;
+    } else {
+      // wrap long labels onto two lines roughly
+      const mid = Math.ceil(lines.length / 2);
+      svg += `<text x="${slot + groupW/2}" y="${H-28}" fill="#1a1a1a" font-size="11" text-anchor="middle">${esc(lines.slice(0,mid).join(" "))}</text>`;
+      svg += `<text x="${slot + groupW/2}" y="${H-14}" fill="#1a1a1a" font-size="11" text-anchor="middle">${esc(lines.slice(mid).join(" "))}</text>`;
+    }
+  });
+  svg += `</svg>`;
+  el.innerHTML = svg;
+}
+
+function squareWave(el, intervals, ons) {
+  const count = ons.length;
+  if (!count) { el.innerHTML = ""; return; }
+  const start = Math.max(0, count - 10);
+  const showOn = ons.slice(start);
+  const showDt = intervals.slice(start, start + showOn.length - 1);
+  const times = [];
+  let cursor = 0;
+  for (let i=0;i<showOn.length;i++) {
+    times.push(cursor);
+    if (i < showDt.length) cursor += showDt[i];
+  }
+  const lastEnd = times[times.length-1] + showOn[showOn.length-1];
+  const span = Math.max(lastEnd, 1);
+  const pickStep = (s) => {
+    const steps = [1,2,5,10,20,25,50,100,200,250,500,1000,2000];
+    const target = s/6;
+    for (const x of steps) if (x >= target) return x;
+    return 2000;
+  };
+  const t0 = -span * 0.04;
+  const t1 = lastEnd + Math.max(span * 0.08, pickStep(span));
+  const W = 860, H = 176, padL = 40, padR = 12, padT = 14, padB = 32;
+  const plotW = W - padL - padR, plotH = H - padT - padB;
+  const xOf = ms => padL + ((ms - t0)/(t1 - t0))*plotW;
+  const yHigh = padT + 10, yLow = padT + plotH - 6;
+  let d = `M ${xOf(t0).toFixed(1)} ${yLow}`;
+  for (let i=0;i<showOn.length;i++) {
+    const a = times[i], b = a + showOn[i];
+    d += ` L ${xOf(a).toFixed(1)} ${yLow} L ${xOf(a).toFixed(1)} ${yHigh} L ${xOf(b).toFixed(1)} ${yHigh} L ${xOf(b).toFixed(1)} ${yLow}`;
+  }
+  d += ` L ${xOf(t1).toFixed(1)} ${yLow}`;
+  const step = pickStep(t1 - t0);
+  const ticks = [];
+  for (let ms = Math.ceil(t0/step)*step; ms <= t1 + 0.01; ms += step) ticks.push(ms);
+  let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Square wave">`;
+  for (const ms of ticks) svg += `<line x1="${xOf(ms)}" x2="${xOf(ms)}" y1="${padT}" y2="${yLow}" stroke="#e6e3db"/>`;
+  svg += `<line x1="${padL}" x2="${W-padR}" y1="${yLow}" y2="${yLow}" stroke="#1a1a1a" stroke-width="1.25"/>`;
+  svg += `<line x1="${padL}" x2="${padL}" y1="${padT}" y2="${yLow}" stroke="#1a1a1a" stroke-width="1.25"/>`;
+  svg += `<path d="${d}" fill="none" stroke="#b42318" stroke-width="1.75"/>`;
+  svg += `<text x="${padL+8}" y="${yHigh+4}" fill="#5c5c5c" font-size="11">high</text>`;
+  svg += `<text x="${padL+8}" y="${yLow-6}" fill="#5c5c5c" font-size="11">0</text>`;
+  for (const ms of ticks) svg += `<text x="${xOf(ms)}" y="${H-14}" fill="#5c5c5c" font-size="11" text-anchor="middle">${Math.round(ms)}</text>`;
+  svg += `<text x="${W/2}" y="${H-2}" fill="#5c5c5c" font-size="11" text-anchor="middle">Time (ms from first drawn rise)</text>`;
+  svg += `</svg>`;
+  el.innerHTML = svg;
+}
+
+function renderOverview() {
+  const dutyRows = CAPTURES.map(c => {
+    const p = primary(c);
+    const v = viewOf(p, true);
+    const s = splitSteps(v.intervals, v.ons);
+    const frames = [];
+    const so = s.shortOn, sp = s.shortP, lo = s.longOn, lp = s.longP;
+    const dual = so != null && lo != null && sp != null && lp != null && Math.abs(so - lo) > 2;
+    if (dual) {
+      frames.push({on: so, off: Math.max(0, sp - so), period: sp + " ms", color: "#175cd3"});
+      frames.push({on: lo, off: Math.max(0, lp - lo), period: lp + " ms", color: "#9a6700"});
+    } else {
+      const on = so ?? lo ?? 0;
+      const per = sp ?? lp ?? (s.fallToFall ?? 100);
+      frames.push({on, off: Math.max(0, per - on), period: per + " ms", color: "#175cd3"});
+    }
+    return {label: c.short, frames};
+  });
+  dutyBarChart(document.getElementById("dutyChart"), dutyRows);
+
+  const tb = document.querySelector("#summaryTable tbody");
+  tb.innerHTML = CAPTURES.map(c => {
+    const p = primary(c);
+    const v = viewOf(p, c.id === 9);
+    const s = splitSteps(v.intervals, v.ons);
+    const pulseLabel = c.id === 9 ? `${v.ons.length} flashes (${p.pulses} edges)` : String(p.pulses);
+    const offShort = (s.shortOn != null && s.shortP != null) ? (s.shortP - s.shortOn) : null;
+    const offLong = (s.longOn != null && s.longP != null) ? (s.longP - s.longOn) : null;
+    return `<tr class="${c.kind}">
+      <td>${esc(c.site)}</td>
+      <td class="num">${secs(c.durationMs)}</td>
+      <td>${esc(c.kindLabel)}</td>
+      <td>${esc(c.headline)}</td>
+      <td class="num">${esc(fmtPair(s.shortP, s.longP, "ms"))}</td>
+      <td class="num">${s.fallToFall != null ? s.fallToFall + " ms" : "—"}</td>
+      <td class="num">${esc(fmtPair(s.shortOn, s.longOn, "ms"))}</td>
+      <td class="num">${esc(fmtPair(offShort, offLong, "ms"))}</td>
+      <td class="num">${p.peak}</td>
+      <td class="num">${esc(pulseLabel)}</td>
+    </tr>`;
+  }).join("");
+}
+
+function renderDetail() {
+  const selected = CAPTURES.find(c => c.id === capId) || CAPTURES[1];
+  const ch = selected.channels[Math.min(chIndex, selected.channels.length-1)];
+  const view = viewOf(ch, merge);
+  const steps = splitSteps(view.intervals, view.ons);
+  const mergedAway = ch.ons.length - view.ons.length;
+  const stray = view.intervals.filter(d => d < 80 || d > 130).length;
+
+  document.getElementById("sitePills").innerHTML = CAPTURES.map(c =>
+    `<button class="pill${c.id===capId?" on":""}" type="button" data-id="${c.id}">${esc(c.site)}</button>`
+  ).join("");
+  document.querySelectorAll("#sitePills .pill").forEach(btn => {
+    btn.onclick = () => { capId = +btn.dataset.id; chIndex = 1; renderDetail(); };
+  });
+
+  document.getElementById("detailCard").innerHTML = `
+    <div class="card-head">
+      <div class="title">${esc(selected.site)} · ${secs(selected.durationMs)}</div>
+      <div>${esc(selected.kindLabel)}</div>
+    </div>
+    <p>${esc(selected.blurb)}</p>
+    <div class="stats" style="margin-top:10px">
+      <div class="stat"><div class="v" style="font-size:15px">${esc(selected.headline)}</div><div class="l">Logged headline</div></div>
+      <div class="stat"><div class="v" style="font-size:15px">${esc(fmtPair(steps.shortP, steps.longP, "ms"))}</div><div class="l">Rise-to-rise</div></div>
+      <div class="stat ok"><div class="v" style="font-size:15px">${steps.fallToFall != null ? steps.fallToFall + " ms" : "—"}</div><div class="l">Fall-to-fall</div></div>
+      <div class="stat"><div class="v" style="font-size:15px">${esc(fmtPair(steps.shortOn, steps.longOn, "ms"))}</div><div class="l">On-time steps</div></div>
+    </div>`;
+
+  document.getElementById("chPills").innerHTML = selected.channels.map((s,i) =>
+    `<button class="pill${i===chIndex?" on":""}" type="button" data-i="${i}">${esc(s.name)} (${s.pulses})</button>`
+  ).join("");
+  document.querySelectorAll("#chPills .pill").forEach(btn => {
+    btn.onclick = () => { chIndex = +btn.dataset.i; renderDetail(); };
+  });
+  const mergeBtn = document.getElementById("mergeBtn");
+  mergeBtn.className = "pill" + (merge ? " on" : "");
+  mergeBtn.onclick = () => { merge = !merge; renderDetail(); };
+
+  document.getElementById("sensorTableWrap").innerHTML = `
+    <table>
+      <thead><tr><th>Sensor</th><th class="num">Pulses</th><th>Logged line</th><th class="num">Peak</th><th>Note</th></tr></thead>
+      <tbody>${selected.channels.map(s => `<tr>
+        <td>${esc(s.name)}</td>
+        <td class="num">${s.pulses}</td>
+        <td>${esc(s.line)}</td>
+        <td class="num">${s.peak}</td>
+        <td>${esc(s.note || (s.irregular ? "irregular" : s.outside ? "outside band" : "in band"))}</td>
+      </tr>`).join("")}</tbody>
+    </table>`;
+
+  const charts = document.getElementById("detailCharts");
+  if (ch.pulses === 0) {
+    charts.innerHTML = `<p class="muted">This sensor never crossed the logging threshold during the capture.</p>`;
+    return;
+  }
+  const maxI = view.intervals.length ? Math.max(...view.intervals) : 120;
+  const minI = view.intervals.length ? Math.min(...view.intervals) : 80;
+  const iWin = (minI >= 60 && maxI <= 160) ? {yMin:60, yMax:140} : {yMin:0, yMax: Math.max(120, Math.ceil(maxI/20)*20)};
+  const onMax = view.ons.length ? Math.max(...view.ons) : 20;
+  const onY = onMax <= 30 ? 40 : onMax <= 60 ? 80 : Math.ceil(onMax/10)*10 + 10;
+  const catsI = view.intervals.map((_,i) => (view.intervals.length > 28 && i % 5 !== 0) ? "" : String(i+1));
+  const catsO = view.ons.map((_,i) => (view.ons.length > 28 && i % 5 !== 0) ? "" : String(i+1));
+
+  charts.innerHTML = `
+    <h3>Rise-to-rise interval</h3>
+    <p class="muted small">${merge && mergedAway > 0 ? `Merged ${ch.ons.length} edges into ${view.ons.length} flashes. ` : "Each point is the gap from one rise to the next. "}${stray > 0 ? `${stray} intervals sit outside 80–130 ms. ` : ""}A flat line is a locked strobe. A two-level zigzag is the 93/107 pair. Source: ${esc(ch.name)} on ${esc(selected.site)}.</p>
+    <div class="chart" id="intervalChart"></div>
+    <h3>On-time</h3>
+    <p class="muted small">Time above the logger threshold.${merge && mergedAway > 0 ? " Values here are merged flash widths." : ""} Source: ${esc(ch.name)}.</p>
+    <div class="chart" id="onDetailChart"></div>
+    <h3>Last 10 pulses</h3>
+    <p class="muted small">Square wave of the last ${Math.min(10, view.ons.length)} of ${view.ons.length} ${merge && mergedAway > 0 ? "merged flashes" : "pulses"} on ${esc(ch.name)}.${selected.kind==="pwm" && !merge ? " Unmerged view shows the ~300 Hz PWM sub-pulses; enable Merge to see the 10 Hz frame pattern." : ""}</p>
+    <div class="chart" id="waveChart"></div>`;
+
+  if (view.intervals.length) {
+    lineChart(document.getElementById("intervalChart"), catsI, [{data: view.intervals, color:"#175cd3"}], {
+      ...iWin, beginAtZero: iWin.yMin===0, ref:100, refLabel:"100 ms", yLabel:"Interval (ms)", title:"Intervals"
+    });
+  }
+  lineChart(document.getElementById("onDetailChart"), catsO, [{data: view.ons, color:"#9a6700"}], {
+    yMin:0, yMax:onY, ref:20, refLabel:"20 ms", yLabel:"On-time (ms)", title:"On-time"
+  });
+  squareWave(document.getElementById("waveChart"), view.intervals, view.ons);
+}
+
+renderOverview();
+renderDetail();
+</script>
+</body>
+</html>

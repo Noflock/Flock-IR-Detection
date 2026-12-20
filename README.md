@@ -111,6 +111,22 @@ Common parameters you may tune:
 - Buzzer cadence (BUZZ_ON_MS, BUZZ_OFF_MS)
 - "Active pulse present" window (ACTIVE_WINDOW_MS)
 
+## Logging flash patterns
+
+The beep and the detection LED are unchanged. To record a strobe that may sit outside the 5–15 Hz window, join the access point from your phone and use the page.
+
+- Network: `IR-Detector`
+- Password: `irdetector`
+- Page: http://192.168.4.1
+
+Turn the detector switch on. Tap **Start logging** just before the camera, and **Stop logging** after you pass it. A capture stops by itself after 60 seconds.
+
+Each sensor is summarized as frequency, on-time, and off-time, for example `10.0 Hz, 20 ms on, 80 ms off`. The page plots the last 10 clean pulses as a square wave against a time scale while keeping all logged pulses in the summary and JSON download. Captures stay in memory only until the board loses power.
+
+The logger uses its own edge threshold, `LOG_THR` in the sketch (default 180 ADC counts), so a weaker flash can still be recorded. That threshold does not change detection. In the Arduino IDE, set **Tools > PSRAM > OPI PSRAM** before uploading so the scope trace can use the board's PSRAM. Without that setting the logger still runs, with a coarser trace.
+
+The serial monitor (115200) prints the access-point name at boot and one summary line each time a capture closes.
+
 **Troubleshooting**
 
 - **No response / looks "dead":**
